@@ -2050,6 +2050,7 @@ def _draw_screen(
     reasoning_expanded: bool = False,
     display_message_start: int = 0,
     interrupt_warning: bool = False,
+    elapsed_seconds: float = 0.0,
 ) -> tuple[int, int]:
     layout = intelligent_ui.terminal_layout()
     animation_frame = intelligent_ui.animation_frame(animation_frame)
@@ -2090,13 +2091,13 @@ def _draw_screen(
                 expanded=reasoning_expanded,
             ))
         if answering and planning_text.strip():
-            feed.extend(_answering_rows(animation_frame, "Planning"))
+            feed.extend(_answering_rows(animation_frame, "Planning", elapsed_seconds))
             feed.append(paint("  │  " + _truncate_display(planning_text, max(12, columns - 12)), MUTED))
         elif answering and not streaming_text.strip() and not reasoning_text.strip():
             label = "Reasoning" if reasoning_state not in {"off", "not supported"} else "Answering"
-            feed.extend(_answering_rows(animation_frame, label))
+            feed.extend(_answering_rows(animation_frame, label, elapsed_seconds))
         if streaming_text:
-            feed.extend(_answering_rows(animation_frame, "Answering"))
+            feed.extend(_answering_rows(animation_frame, "Answering", elapsed_seconds))
             feed.extend(_agent_rows(streaming_text, columns))
     warning_rows = _interrupt_warning_rows(columns) if interrupt_warning else []
     room = intelligent_ui.available_rows(height, len(header), len(box), len(footer), len(warning_rows))
@@ -2611,9 +2612,12 @@ def _footer_rows(
     )
 
 
-def _answering_rows(frame: int, label: str = "Answering") -> list[str]:
+def _answering_rows(frame: int, label: str = "Answering", elapsed: float = 0.0) -> list[str]:
+    suffix = ""
+    if elapsed >= 1:
+        suffix = paint(f"  {intelligent_ui.format_duration(elapsed)}", MUTED)
     if not intelligent_ui.motion_enabled():
-        return [paint(f"  • {label}", MUTED)]
+        return [paint(f"  • {label}", MUTED) + suffix]
     center = (frame // 1) % (len(label) + 6) - 3
     shimmer = ""
     for index, character in enumerate(label):
@@ -2623,7 +2627,7 @@ def _answering_rows(frame: int, label: str = "Answering") -> list[str]:
         shimmer += paint(character, f"\033[38;5;{color}m")
     pulse = (238, 241, 244, 247, 250, 253, 255, 253, 250, 247, 244, 241)
     dot_color = f"\033[38;5;{pulse[(frame // 2) % len(pulse)]}m"
-    return ["  " + paint("•", dot_color) + " " + shimmer]
+    return ["  " + paint("•", dot_color) + " " + shimmer + suffix]
 
 
 def _reasoning_rows(
@@ -3552,6 +3556,7 @@ def _interactive(config: dict[str, object]) -> int:
             suggestion=suggestion,
             answering=bool(answering["active"]),
             animation_frame=int(answering["frame"]),
+            elapsed_seconds=float(answering.get("elapsed", 0.0)),
             streaming_text=str(answering["text"]),
             reasoning_text=str(answering["reasoning"]),
             planning_text=(
@@ -4208,6 +4213,7 @@ def _interactive(config: dict[str, object]) -> int:
         maybe_auto_compress()
         answering["active"] = True
         answering["frame"] = 0
+        answering["elapsed"] = 0.0
         answering["text"] = ""
         answering["reasoning"] = ""
         answering["planning"] = ""
@@ -4341,6 +4347,7 @@ def _interactive(config: dict[str, object]) -> int:
                 break
             now = time.monotonic()
             answering["frame"] = int((now - request_started) / 0.14)
+            answering["elapsed"] = now - request_started
             while True:
                 try:
                     key = key_events.get_nowait()

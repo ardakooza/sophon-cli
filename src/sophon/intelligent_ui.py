@@ -92,3 +92,15 @@ def animation_interval(default: float = 0.06) -> float:
 
 def animation_frame(frame: int) -> int:
     return frame if motion_enabled() else 0
+
+
+def format_duration(seconds: float) -> str:
+    """Return a compact elapsed-time label such as 4s, 1m 05s, or 1h 02m."""
+    total = max(0, int(seconds))
+    if total < 60:
+        return f"{total}s"
+    minutes, secs = divmod(total, 60)
+    if minutes < 60:
+        return f"{minutes}m {secs:02d}s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h {minutes:02d}m"

@@ -2633,3 +2633,13 @@ def test_primary_slash_completion_omits_setup_and_completes_subcommands():
     schedules = _main_completion_choices("/auto-backup frequency ", len("/auto-backup frequency "))
     assert "Every 2 days" in schedules
     assert "Every day at 09:00" in schedules
+
+
+def test_format_duration_labels():
+    from sophon import intelligent_ui
+
+    assert intelligent_ui.format_duration(0) == "0s"
+    assert intelligent_ui.format_duration(4.9) == "4s"
+    assert intelligent_ui.format_duration(65) == "1m 05s"
+    assert intelligent_ui.format_duration(3720) == "1h 02m"
+    assert intelligent_ui.format_duration(-3) == "0s"
